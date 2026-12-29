@@ -88,3 +88,11 @@ def test_embedding_looks_up_rows_and_sums_their_gradients():
     np.testing.assert_array_equal(layer.forward(ids, B), layer.W[ids])
     layer.backward(np.arange(8, dtype=np.float32).reshape(2, 2, 2), B)
     np.testing.assert_array_equal(layer.dW, [[6, 7], [4, 6], [0, 0], [0, 0], [0, 0], [2, 3]])
+
+
+@pytest.mark.parametrize("bad", [-1, 6])
+def test_embedding_refuses_ids_outside_the_vocabulary(bad):
+    layer = Embedding(6, 2)
+    layer.build((), np.random.default_rng(0))
+    with pytest.raises(ValueError, match="token ids"):
+        layer.forward(np.array([[0, bad]], np.int32), B)

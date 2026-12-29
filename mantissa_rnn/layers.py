@@ -31,6 +31,9 @@ class Embedding(Layer):
         return self.out_shape
 
     def forward(self, ids, backend, train: bool = True):
+        if ids.size and (ids.min() < 0 or ids.max() >= self.vocab):
+            raise ValueError(f"token ids must lie in [0, {self.vocab}); "
+                             f"got range [{ids.min()}, {ids.max()}]")
         self._X = ids if train else None
         out = (self._y if train else self._infer).get(ids.shape + self.out_shape)
         return np.take(self.W, ids, axis=0, out=out, mode="clip")
