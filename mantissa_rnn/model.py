@@ -143,7 +143,8 @@ class LanguageModel:
         rng = np.random.default_rng(seed)
         self.reset_state()
         out = np.empty(int(length), dtype=np.int32)
-        logits = self._forward(prompt[:, None], train=False)[-1]
+        for start in range(0, len(prompt), 64):
+            logits = self._forward(prompt[start:start + 64, None], train=False)[-1]
         for i in range(len(out)):
             if temperature > 0:
                 # argmax over logits + Gumbel noise samples from the softmax

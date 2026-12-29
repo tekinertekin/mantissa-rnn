@@ -47,6 +47,16 @@ def test_the_gradient_norm_is_clipped():
     assert np.sqrt(square) == pytest.approx(0.5, rel=1e-5)
 
 
+def test_a_long_prompt_is_read_in_pieces():
+    """Same continuation as one step at a time, whatever the length."""
+    model = LanguageModel(5, 8, 16, seed=3)
+    prompt = np.random.default_rng(0).integers(0, 5, 150)
+    model.reset_state()
+    for token in prompt:
+        logits = model._forward(np.array([[token]], np.int32), train=False)
+    assert model.generate(prompt, 1, temperature=0)[0] == logits[-1].argmax()
+
+
 def test_loss_leaves_the_model_alone():
     model = small().fit(ABC, batch_size=4)
     W = model.layers[1].W.copy()
