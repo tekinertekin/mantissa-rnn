@@ -39,21 +39,27 @@ class LanguageModel:
     backend : {"mantissa", "numpy"}
 
     ``history_["loss"]`` holds the mean loss per epoch in nats per token.
+
+    A subclass may put another recurrent layer in ``cell``, with the functions it
+    needs in ``numpy_backend``; mantissa-gru does.
     """
+
+    cell = RNN
+    numpy_backend = _numpy_backend
 
     def __init__(self, vocab: int, embed_dim: int = 64, units: int = 256,
                  layers: int = 1, seed: int = 0, backend: str = "mantissa"):
         if backend == "mantissa":
             self._backend = engine().session()
         elif backend == "numpy":
-            self._backend = _numpy_backend
+            self._backend = self.numpy_backend
         else:
             raise ValueError(f"backend must be 'mantissa' or 'numpy', got {backend!r}")
         if layers < 1:
             raise ValueError(f"layers must be at least 1, got {layers}")
         self.backend, self.vocab = backend, int(vocab)
         self.layers = [Embedding(vocab, embed_dim),
-                       *(RNN(units) for _ in range(layers)), Dense(vocab)]
+                       *(self.cell(units) for _ in range(layers)), Dense(vocab)]
         rng = np.random.default_rng(seed)
         shape = ()
         for layer in self.layers:
