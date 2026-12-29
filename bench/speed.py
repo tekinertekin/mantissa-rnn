@@ -17,7 +17,7 @@ import sys
 import time
 
 CONTENDERS = ("mantissa", "numpy", "torch")
-EMBED, UNITS, BATCH, SEQ, LR, CLIP = 64, 256, 32, 64, 0.002, 1.0
+EMBED, UNITS, BATCH, SEQ, LR, CLIP = 64, 256, 32, 64, 0.008, 1.0
 
 
 def corpus():
@@ -42,6 +42,7 @@ def run_ours(backend, seed):
 def run_torch(seed):
     import torch
     import torch.nn.functional as F
+    from mantissa_nn.optim import ramp
     from mantissa_rnn import LanguageModel
     vocab, train, test = corpus()
     ours = LanguageModel(vocab, EMBED, UNITS, seed=seed, backend="numpy")
@@ -61,6 +62,8 @@ def run_torch(seed):
     rnn.bias_hh_l0.requires_grad_(False)                 # a second bias adds nothing
     params = [p for m in (embed, rnn, head) for p in m.parameters() if p.requires_grad]
     opt = torch.optim.Adam(params, lr=LR)
+    steps = -(-len(X) // SEQ)                            # the same ramp as fit()
+    ramped = torch.optim.lr_scheduler.LambdaLR(opt, lambda t: ramp(min(t + 1, steps), steps))
 
     def epoch(X, Y, train):
         state, total = None, 0.0
@@ -72,6 +75,7 @@ def run_torch(seed):
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(params, CLIP)
                 opt.step()
+                ramped.step()
             state = state.detach()
             total += loss.item() * Y[s:s + SEQ].numel()
         return total / X.numel()
