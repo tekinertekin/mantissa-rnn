@@ -40,7 +40,9 @@ class Embedding(Layer):
 
     def backward(self, dY, backend, need_dx: bool = False):
         self.dW[...] = 0
-        np.add.at(self.dW, self._X.reshape(-1), dY.reshape(-1, self.dim))
+        # add.at is four times faster over single numbers than over rows
+        at = (self._X.reshape(-1, 1) * self.dim + np.arange(self.dim)).ravel()
+        np.add.at(self.dW.reshape(-1), at, dY.reshape(-1))
         return None
 
 
