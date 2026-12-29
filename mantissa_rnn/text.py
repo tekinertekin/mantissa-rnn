@@ -33,7 +33,7 @@ class CharVocab:
 
     def encode(self, text: str):
         try:
-            return np.array([self._id[c] for c in text], dtype=np.int32)
+            return np.fromiter((self._id[c] for c in text), np.int32, len(text))
         except KeyError as e:
             raise ValueError(f"character {e.args[0]!r} is not in the vocabulary") from None
 
