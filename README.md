@@ -18,12 +18,11 @@ That is the simple recurrent network of Elman (1990), trained by backpropagation
 through time, and nothing more: no gates, no attention. After eight passes over
 Shakespeare, 103,041 parameters write this:
 
-> ANGELO:<br>
-> But I will were that dead.
->
-> BRUTUS:<br>
-> Which a most<br>
-> The senatorion of the course these of your father.
+> GREGORY:<br>
+> Who should person;<br>
+> And a man my will to stressire you are by the<br>
+> yeaving many the day, by thee:<br>
+> The stood the counsel,
 
 It has learned to spell, to break lines and to announce speakers. It has not
 learned to mean anything.
