@@ -64,6 +64,15 @@ def test_loss_leaves_the_model_alone():
     np.testing.assert_array_equal(model.layers[1].W, W)
 
 
+def test_the_ramp_ends_with_the_last_step(monkeypatch):
+    """Too short a plan raises, too long a one stops above zero. The batches here do
+    not come out even."""
+    seen = []
+    monkeypatch.setattr("mantissa_nn.optim.ramp", lambda t, n: seen.append((t, n)) or 1.0)
+    small().fit(ABC, epochs=2, batch_size=4, seq_len=100)   # 249 steps
+    assert seen == [(t, 6) for t in range(1, 6 + 1)]
+
+
 def test_divergence_is_an_error():
     with np.errstate(all="ignore"), pytest.raises(ValueError, match="diverged"):
         small().fit(ABC, epochs=5, lr=1e30, clip=0, optimizer="sgd")

@@ -70,15 +70,20 @@ class LanguageModel:
     # -- training ---------------------------------------------------------------
 
     def fit(self, tokens, epochs: int = 1, batch_size: int = 32, seq_len: int = 64,
-            lr: float = 0.002, clip: float = 1.0, optimizer: str = "adam",
-            momentum: float = 0.0, verbose: bool = False):
-        """Train on one long sequence of token ids. clip=0 turns clipping off."""
+            lr: float = 0.008, clip: float = 1.0, optimizer: str = "adam",
+            momentum: float = 0.0, verbose: bool = False, ramp: bool = True):
+        """Train on one long sequence of token ids. clip=0 turns clipping off.
+
+        ramp: raise lr over the first 5% of the steps and lower it to 0 over the
+        second half. Without it a smaller lr is better, 0.002 to 0.004 for Adam."""
         X, Y = self._streams(tokens, batch_size)
         steps, n = X.shape
         self.history_ = {"loss": []}
         dlogits = np.empty((min(int(seq_len), steps) * n, self.vocab), np.float32)
 
-        opt = make_optimizer(optimizer, self.layers, lr, momentum)
+        pieces = -(-steps // int(seq_len))
+        opt = make_optimizer(optimizer, self.layers, lr, momentum,
+                             int(epochs) * pieces if ramp else None)
         for epoch in range(int(epochs)):
             self.reset_state()
             total = 0.0

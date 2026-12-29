@@ -63,7 +63,7 @@ Any sequence of small integers will do in place of characters.
 
 | method | does |
 |---|---|
-| `fit(tokens, epochs, batch_size, seq_len, lr, clip, optimizer, momentum)` | trains on one long sequence; Adam by default; `history_["loss"]` per epoch |
+| `fit(tokens, epochs, batch_size, seq_len, lr, clip, optimizer, momentum, ramp)` | trains on one long sequence; Adam by default; the learning rate rises at first and falls to zero at the end; `history_["loss"]` per epoch |
 | `loss(tokens)` | mean loss in nats per token |
 | `generate(prompt, length, temperature, seed)` | continues a prompt; temperature 0 always takes the likeliest token |
 
