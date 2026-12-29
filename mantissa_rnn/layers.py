@@ -68,7 +68,7 @@ class RNN(Layer):
     def __init__(self, units: int):
         super().__init__()
         self.units = int(units)
-        self._in, self._dz, self._din = Scratch(), Scratch(), Scratch()
+        self._in, self._din = Scratch(), Scratch()
         self._steps = {}
 
     def build(self, in_shape, rng):
@@ -120,25 +120,24 @@ class RNN(Layer):
             raise RuntimeError("RNN.backward() needs a forward(train=True) first")
         steps, n, u = dY.shape
         d = self.in_shape[0]
-        H = self._y.get((steps, n, u))
-        dZ = self._dz.get((steps, n, u))
-        din = self._din.get((steps, n, d + u))
-        np.multiply(H, H, out=dZ)
+        dZ = self._y.get((steps, n, u))                  # h, overwritten: nobody reads it again
+        din = self._din.get((n, d + u))                  # one step at a time
+        dX = self._dx.get((steps, n, d)) if need_dx else None
+        np.multiply(dZ, dZ, out=dZ)
         np.subtract(1.0, dZ, out=dZ)                     # tanh'(z) = 1 - h^2
         slope = dZ
 
         WT = np.ascontiguousarray(self.W.T)
-        dz_steps, din_steps = self._per_step("dz", dZ), self._per_step("din", din)
+        dz_steps = self._per_step("out", dZ)
         for t in range(steps - 1, -1, -1):
-            dh = dY[t] if t == steps - 1 else dY[t] + din_steps[t + 1][:, d:]
+            dh = dY[t] if t == steps - 1 else dY[t] + din[:, d:]
             slope[t] *= dh                               # now the gradient of z[t]
-            backend.linear_forward_batch(WT, dz_steps[t], None, None, din_steps[t],
+            backend.linear_forward_batch(WT, dz_steps[t], None, None, din,
                                          n, d + u, u, _ids.IDENTITY)
+            if need_dx:
+                dX[t] = din[:, :d]
         # dW is a sum over samples and steps alike: one pass over all of them.
         backend.linear_backward_batch(self.W, self._X, dZ, dZ, self.dW, self.db, None,
                                       steps * n, u, d + u, _ids.IDENTITY)
-        if not need_dx:
-            return None
-        dX = self._dx.get((steps, n, d))
-        dX[...] = din[:, :, :d]
+        self._X = None                                   # h is gone: once per forward
         return dX

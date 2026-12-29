@@ -55,6 +55,16 @@ def test_gradients_match_differences(backend):
             assert grad[at] == pytest.approx((up - down) / 2e-5, abs=1e-4)
 
 
+def test_backward_runs_once_per_forward():
+    """It works in the memory of the states, so a second call would be wrong."""
+    layer, X = rnn(), sequence()
+    G = np.ones((7, 4, 5), np.float32)
+    layer.forward(X, B)
+    layer.backward(G, B)
+    with pytest.raises(RuntimeError, match="forward"):
+        layer.backward(G, B)
+
+
 def test_the_state_carries_over():
     layer, X = rnn(), sequence(steps=10)
     whole = layer.forward(X, B).copy()
