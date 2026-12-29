@@ -73,8 +73,8 @@ arrays and can be used on their own.
 ## How it works
 
 - **A step is one dense layer.** The input and the previous state lie side by side,
-  so the engine's batched dense pass computes a whole step and no new C code was
-  needed.
+  so a step costs what a batched dense pass costs. The engine loops over the steps
+  itself and rearranges the weights for the matrix unit once per sequence.
 - **Backward** walks the steps in reverse to get the gradient of every state, which
   has to happen in order. The weight gradient is a sum over steps and samples alike,
   so it is one pass over all of them at the end.

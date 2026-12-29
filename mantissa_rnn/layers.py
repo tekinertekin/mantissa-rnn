@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from mantissa_nn import _numpy_backend as _ids
 from mantissa_nn.layers import Layer, Scratch
+
+from ._numpy_backend import IDENTITY
 
 __all__ = ["Embedding", "RNN"]
 
@@ -34,15 +35,13 @@ class Embedding(Layer):
         if ids.size and (ids.min() < 0 or ids.max() >= self.vocab):
             raise ValueError(f"token ids must lie in [0, {self.vocab}); "
                              f"got range [{ids.min()}, {ids.max()}]")
-        self._X = ids if train else None
+        self._X = np.ascontiguousarray(ids, dtype=np.int32) if train else None
         out = (self._y if train else self._infer).get(ids.shape + self.out_shape)
         return np.take(self.W, ids, axis=0, out=out, mode="clip")
 
     def backward(self, dY, backend, need_dx: bool = False):
-        self.dW[...] = 0
-        # add.at is four times faster over single numbers than over rows
-        at = (self._X.reshape(-1, 1) * self.dim + np.arange(self.dim)).ravel()
-        np.add.at(self.dW.reshape(-1), at, dY.reshape(-1))
+        backend.embedding_backward(self._X, np.ascontiguousarray(dY), self.dW, self._X.size,
+                                   self.vocab, self.dim)
         return None
 
 
@@ -68,8 +67,7 @@ class RNN(Layer):
     def __init__(self, units: int):
         super().__init__()
         self.units = int(units)
-        self._in, self._din = Scratch(), Scratch()
-        self._steps = {}
+        self._in = Scratch()
 
     def build(self, in_shape, rng):
         self.in_shape = tuple(in_shape)
@@ -88,14 +86,6 @@ class RNN(Layer):
     def reset_state(self) -> None:
         self.state = None
 
-    def _per_step(self, name, array):
-        """array[0], array[1], ... as the same objects every time: the engine's
-        Session finds a buffer's address by identity."""
-        known = self._steps.get(name)
-        if known is None or known[0] is not array:
-            known = self._steps[name] = array, list(array)
-        return known[1]
-
     def forward(self, X, backend, train: bool = True):
         steps, n, d = X.shape
         u = self.units
@@ -105,14 +95,9 @@ class RNN(Layer):
         H = (self._y if train else self._infer).get((steps, n, u))
         self._X = joined if train else None
 
-        joined[:, :, :d] = X
-        h = self.state
-        for step_in, step_out in zip(self._per_step("in", joined), self._per_step("out", H)):
-            step_in[:, d:] = h
-            backend.linear_forward_batch(self.W, step_in, self.b, None, step_out,
-                                         n, u, d + u, _ids.TANH)
-            h = step_out
-        self.state[...] = h
+        backend.rnn_forward(self.W, self.b, np.ascontiguousarray(X), self.state, joined, H,
+                            steps, n, d, u)
+        self.state[...] = H[-1]
         return H
 
     def backward(self, dY, backend, need_dx: bool = True):
@@ -120,24 +105,12 @@ class RNN(Layer):
             raise RuntimeError("RNN.backward() needs a forward(train=True) first")
         steps, n, u = dY.shape
         d = self.in_shape[0]
-        dZ = self._y.get((steps, n, u))                  # h, overwritten: nobody reads it again
-        din = self._din.get((n, d + u))                  # one step at a time
         dX = self._dx.get((steps, n, d)) if need_dx else None
-        np.multiply(dZ, dZ, out=dZ)
-        np.subtract(1.0, dZ, out=dZ)                     # tanh'(z) = 1 - h^2
-        slope = dZ
-
-        WT = np.ascontiguousarray(self.W.T)
-        dz_steps = self._per_step("out", dZ)
-        for t in range(steps - 1, -1, -1):
-            dh = dY[t] if t == steps - 1 else dY[t] + din[:, d:]
-            slope[t] *= dh                               # now the gradient of z[t]
-            backend.linear_forward_batch(WT, dz_steps[t], None, None, din,
-                                         n, d + u, u, _ids.IDENTITY)
-            if need_dx:
-                dX[t] = din[:, :d]
+        H = self._y.get((steps, n, u))
+        # dZ goes into the memory of H: nobody reads the states again
+        dZ = backend.rnn_backward(self.W, H, np.ascontiguousarray(dY), H, dX, steps, n, d, u)
         # dW is a sum over samples and steps alike: one pass over all of them.
         backend.linear_backward_batch(self.W, self._X, dZ, dZ, self.dW, self.db, None,
-                                      steps * n, u, d + u, _ids.IDENTITY)
-        self._X = None                                   # h is gone: once per forward
+                                      steps * n, u, d + u, IDENTITY)
+        self._X = None                                   # H is gone: once per forward
         return dX

@@ -12,12 +12,12 @@ import math
 
 import numpy as np
 
-from mantissa_nn import _numpy_backend
 from mantissa_nn._engine import engine
 from mantissa_nn.batches import check_diverged
 from mantissa_nn.layers import Dense, share_scratch
 from mantissa_nn.optim import make_optimizer
 
+from . import _numpy_backend
 from .layers import RNN, Embedding
 
 __all__ = ["LanguageModel"]

@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from mantissa_nn import _numpy_backend as B
 from mantissa_nn._engine import engine
 from mantissa_rnn import RNN, Embedding
+from mantissa_rnn import _numpy_backend as B
 
 ENGINE = engine().session()
 
@@ -91,12 +91,13 @@ def test_recurrent_weights_start_orthogonal():
     np.testing.assert_allclose(U @ U.T, np.eye(32), atol=1e-5)
 
 
-def test_embedding_looks_up_rows_and_sums_their_gradients():
+@pytest.mark.parametrize("backend", [B, ENGINE])
+def test_embedding_looks_up_rows_and_sums_their_gradients(backend):
     layer = Embedding(6, 2)
     layer.build((), np.random.default_rng(0))
-    ids = np.array([[1, 5], [1, 0]], np.int32)
-    np.testing.assert_array_equal(layer.forward(ids, B), layer.W[ids])
-    layer.backward(np.arange(8, dtype=np.float32).reshape(2, 2, 2), B)
+    ids = np.array([[1, 5], [1, 0]])
+    np.testing.assert_array_equal(layer.forward(ids, backend), layer.W[ids])
+    layer.backward(np.arange(8, dtype=np.float32).reshape(2, 2, 2), backend)
     np.testing.assert_array_equal(layer.dW, [[6, 7], [4, 6], [0, 0], [0, 0], [0, 0], [2, 3]])
 
 
