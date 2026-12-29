@@ -4,9 +4,11 @@ Training follows Mikolov et al. (2010) and the usual practice since: the text is
 cut into ``batch_size`` parallel streams, each stream is read ``seq_len`` tokens
 at a time, the hidden state is carried from one piece to the next and gradients
 stop at the border. The norm of the whole gradient is clipped (Pascanu, Mikolov &
-Bengio, 2013); without that one bad step can undo an epoch.
+Bengio, 2013); it is the guard against a single bad step.
 """
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
@@ -111,7 +113,7 @@ class LanguageModel:
     def _clip_gradients(self, limit: float) -> None:
         grads = [getattr(layer, "d" + name) for layer in self.layers
                  for name in layer.params]
-        norm = np.sqrt(sum(float(np.vdot(g, g)) for g in grads))
+        norm = math.sqrt(sum(float(np.vdot(g, g)) for g in grads))
         if norm > limit:
             for g in grads:
                 g *= limit / norm
