@@ -166,7 +166,7 @@ class LanguageModel:
         if tokens.size and (tokens.min() < 0 or tokens.max() >= self.vocab):
             raise ValueError(f"token ids must lie in [0, {self.vocab}); "
                              f"got range [{tokens.min()}, {tokens.max()}]")
-        return tokens.astype(np.int32)
+        return tokens.astype(np.int32, copy=False)
 
     def _streams(self, tokens, batch_size):
         """(inputs, targets), both (steps, batch), one stream per column. The
@@ -176,5 +176,7 @@ class LanguageModel:
         steps = (len(tokens) - 1) // n if n > 0 else 0
         if steps < 1:
             raise ValueError(f"{len(tokens)} tokens cannot fill {batch_size} streams")
-        X, Y = (tokens[i:i + n * steps].reshape(n, steps).T for i in (0, 1))
-        return np.ascontiguousarray(X), np.ascontiguousarray(Y)
+        text = np.empty((steps + 1, n), np.int32)
+        text[:-1] = tokens[:n * steps].reshape(n, steps).T
+        text[-1] = tokens[steps:n * steps + 1:steps]
+        return text[:-1], text[1:]
