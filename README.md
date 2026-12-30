@@ -143,6 +143,7 @@ Python packages built on top. ⭐ marks where you are.
       - [mantissa-embed](https://github.com/tekinertekin/mantissa-embed) — CNN metric learning (image embeddings for similarity & retrieval)
     - [mantissa-mlp](https://github.com/tekinertekin/mantissa-mlp) — multilayer perceptrons, fully-connected nets
     - ⭐ **mantissa-rnn** — a simple recurrent network for sequences *(you are here)*
+      - [mantissa-gru](https://github.com/tekinertekin/mantissa-gru) — a gated recurrent unit
 
 ## License
 
