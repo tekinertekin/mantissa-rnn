@@ -95,16 +95,16 @@ five seeds (`python -m bench.speed`).
 
 | engine | one epoch | peak memory | test loss (nats/char) |
 |---|--:|--:|--:|
-| mantissa | **0.9 s** | 55 MiB | 1.728 ± 0.006 |
-| this package's numpy backend | 1.7 s | 52 MiB | 1.728 ± 0.006 |
+| mantissa | **0.7 s** | **48 MiB** | 1.728 ± 0.006 |
+| this package's numpy backend | 1.8 s | 52 MiB | 1.728 ± 0.006 |
 | PyTorch 2.8 | 2.5 s | 292 MiB | 1.728 ± 0.006 |
 
 - **All three learn the same model**, to the third decimal.
-- **The C engine is fastest**, 2.8× ahead of PyTorch and 1.9× of numpy. On an M4 it
+- **The C engine is fastest**, 3.6× ahead of PyTorch and 2.6× of numpy. On an M4 it
   runs the matrix products on the matrix unit, as numpy does through Apple's
-  Accelerate. That needs mantissa-core 0.2.12; on a machine without the unit the
-  order may well be another.
-- **Memory** is a fifth of PyTorch's, most of which is the framework itself.
+  Accelerate, and shares the samples of a batch among four threads. On a machine without
+  the unit the order may well be another.
+- **Memory** is a sixth of PyTorch's, most of which is the framework itself.
 - Eight epochs reach 1.598 nats, 2.31 bits per character
   (`python examples/shakespeare.py`).
 
