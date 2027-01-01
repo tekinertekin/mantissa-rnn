@@ -99,6 +99,8 @@ five seeds (`python -m bench.speed`).
 | this package's numpy backend | 1.8 s | 52 MiB | 1.728 ± 0.006 |
 | PyTorch 2.8 | 2.5 s | 292 MiB | 1.728 ± 0.006 |
 
+![One epoch, peak memory and test loss of the three engines](https://raw.githubusercontent.com/tekinertekin/mantissa-rnn/main/assets/benchmark.png)
+
 - **All three learn the same model**, to the third decimal.
 - **The C engine is fastest**, 3.6× ahead of PyTorch and 2.6× of numpy. On an M4 it
   runs the matrix products on the matrix unit, as numpy does through Apple's
