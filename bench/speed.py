@@ -5,7 +5,8 @@
 Every contender starts from the same weights, reads the same batches in the same
 order and clips and steps the same way, so the losses should agree and the time
 is the only thing left to compare. Each run is a process of its own, in random
-order; the peak memory is the process's, interpreter and data included.
+order; the peak memory is the process's, interpreter and data included. The samples go
+to bench/results/speed.json, which bench.plots draws.
 """
 import argparse
 import json
@@ -15,9 +16,18 @@ import statistics
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 CONTENDERS = ("mantissa", "numpy", "torch")
 EMBED, UNITS, BATCH, SEQ, LR, CLIP = 64, 256, 32, 64, 0.008, 1.0
+
+
+def cpu():
+    import platform
+    if sys.platform == "darwin":
+        return subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"],
+                                       text=True).strip()
+    return platform.processor() or platform.machine()
 
 
 def corpus():
@@ -125,6 +135,14 @@ def main():
         mean = statistics.mean(r["test"] for r in rows)
         print(f"| {name} | {mid['seconds']:.1f} s | {mid['rss']:.0f} MiB "
               f"| {mean:.3f} ± {spread:.3f} |")
+    import datetime                                      # not in the measured processes
+    import platform
+    from importlib.metadata import version
+    out = Path(__file__).parent / "results" / "speed.json"
+    out.parent.mkdir(exist_ok=True)
+    env = dict(cpu=cpu(), python=platform.python_version(), mantissa=version("mantissa-core"),
+               torch=version("torch"), date=str(datetime.date.today()))
+    out.write_text(json.dumps(dict(model=f"RNN with {UNITS} units", env=env, runs=runs), indent=2))
 
 
 if __name__ == "__main__":
