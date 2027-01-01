@@ -7,20 +7,17 @@ from mantissa_nn._numpy_backend import *  # noqa: F401,F403
 from mantissa_nn._numpy_backend import IDENTITY, RELU, TANH  # noqa: F401
 
 
-def rnn_forward(W, b, X, h0, joined, H, steps, n, d, u):
-    joined[:, :, :d] = X
+def rnn_forward(W, b, X, h0, H, steps, n, d, u):
     h = h0
     for t in range(steps):
-        joined[t, :, d:] = h
-        np.matmul(joined[t], W.T, out=H[t])
+        np.matmul(np.concatenate([X[t], h], axis=1), W.T, out=H[t])
         H[t] += b
         h = np.tanh(H[t], out=H[t])
     return H
 
 
-def rnn_backward(W, H, dH, dZ, dX, steps, n, d, u):
-    np.multiply(H, H, out=dZ)
-    np.subtract(1, dZ, out=dZ)                   # tanh'(z) = 1 - h^2
+def rnn_backward(W, X, h0, H, dH, dW, db, dX, steps, n, d, u):
+    dZ = 1 - H * H                               # tanh'(z)
     later = 0
     for t in range(steps - 1, -1, -1):
         dZ[t] *= dH[t] + later
@@ -28,7 +25,9 @@ def rnn_backward(W, H, dH, dZ, dX, steps, n, d, u):
         later = din[:, d:]
         if dX is not None:
             dX[t] = din[:, :d]
-    return dZ
+    joined = np.concatenate([X, np.concatenate([h0[None], H[:-1]])], axis=2)
+    np.matmul(dZ.reshape(-1, u).T, joined.reshape(-1, d + u), out=dW)
+    dZ.sum(axis=(0, 1), out=db)
 
 
 def embedding_backward(ids, dY, dW, n, rows, dim):

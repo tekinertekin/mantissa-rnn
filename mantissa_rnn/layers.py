@@ -8,9 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from mantissa_nn.layers import Layer, Scratch
-
-from ._numpy_backend import IDENTITY
+from mantissa_nn.layers import Layer
 
 __all__ = ["Embedding", "RNN"]
 
@@ -67,7 +65,6 @@ class RNN(Layer):
     def __init__(self, units: int):
         super().__init__()
         self.units = int(units)
-        self._in = Scratch()
 
     def build(self, in_shape, rng):
         self.in_shape = tuple(in_shape)
@@ -91,13 +88,11 @@ class RNN(Layer):
         u = self.units
         if self.state is None or len(self.state) != n:
             self.state = np.zeros((n, u), dtype=np.float32)
-        joined = self._in.get((steps, n, d + u))
+        X = np.ascontiguousarray(X)
         H = (self._y if train else self._infer).get((steps, n, u))
-        self._X = joined if train else None
-
-        backend.rnn_forward(self.W, self.b, np.ascontiguousarray(X), self.state, joined, H,
-                            steps, n, d, u)
-        self.state[...] = H[-1]
+        backend.rnn_forward(self.W, self.b, X, self.state, H, steps, n, d, u)
+        self._X, self._start = (X, self.state) if train else (None, None)
+        self.state = H[-1].copy()
         return H
 
     def backward(self, dY, backend, need_dx: bool = True):
@@ -106,11 +101,6 @@ class RNN(Layer):
         steps, n, u = dY.shape
         d = self.in_shape[0]
         dX = self._dx.get((steps, n, d)) if need_dx else None
-        H = self._y.get((steps, n, u))
-        # dZ goes into the memory of H: nobody reads the states again
-        dZ = backend.rnn_backward(self.W, H, np.ascontiguousarray(dY), H, dX, steps, n, d, u)
-        # dW is a sum over samples and steps alike: one pass over all of them.
-        backend.linear_backward_batch(self.W, self._X, dZ, dZ, self.dW, self.db, None,
-                                      steps * n, u, d + u, IDENTITY)
-        self._X = None                                   # H is gone: once per forward
+        backend.rnn_backward(self.W, self._X, self._start, self._y.get((steps, n, u)),
+                             np.ascontiguousarray(dY), self.dW, self.db, dX, steps, n, d, u)
         return dX
